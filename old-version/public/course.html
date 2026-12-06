@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Course | Zed Plus KENNEL</title>
+<meta name="description" content="Dog training video course by Zed Plus KENNEL. First lesson free.">
+<link rel="icon" href="/img/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css">
+<script>try{var t=localStorage.getItem('zp-theme')}catch(e){}document.documentElement.setAttribute('data-theme',t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'))</script>
+</head>
+<body>
+
+<section class="course-hero">
+  <div class="bg" id="heroBg"></div>
+  <div class="container">
+    <div class="crumbs"><a href="/">Home</a> / <a href="/courses">Courses</a> / <span id="crumbTitle">…</span></div>
+    <span class="chip" id="cCat" style="background:var(--red);color:#fff;margin-bottom:14px">Course</span>
+    <h1 id="cTitle">Loading…</h1>
+    <p class="sub" id="cSub"></p>
+    <div class="tag-row" id="cTags"></div>
+    <div class="course-meta" id="cMeta"></div>
+  </div>
+</section>
+
+<div class="container">
+  <div class="course-layout" id="layout">
+    <div>
+      <div class="player" id="player"></div>
+      <div class="now-playing">
+        <span class="chip" id="npTag">Lesson 1</span>
+        <h2 id="npTitle" style="margin-top:10px"></h2>
+        <p class="muted" id="npSummary"></p>
+      </div>
+      <div class="card" style="margin-bottom:24px">
+        <h3 style="text-transform:uppercase">What You'll Learn</h3>
+        <ul class="checklist cols" id="outcomes" style="margin:14px 0 0"></ul>
+      </div>
+      <div class="card">
+        <h3 style="text-transform:uppercase">About This Course</h3>
+        <div class="desc-box" id="cDesc"></div>
+        <div class="instructor" style="margin:22px 0 0"><img src="/img/arun-kumar.webp" alt="Arun Kumar" style="width:52px;height:52px;object-position:center top"><div><b id="cInstr">Arun Kumar</b><br><small class="muted">Dog Training Coach · Breeder · PSA-Certified Decoy</small></div></div>
+      </div>
+    </div>
+
+    <aside class="sticky-side">
+      <div class="buy-card" id="buyCard"></div>
+      <div class="curriculum">
+        <div class="c-head"><h3>Course Content</h3><small class="muted" id="lessonCount"></small></div>
+        <div id="lessons"></div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<!-- payment modal (demo mode) -->
+<div class="modal" id="payModal" role="dialog" aria-modal="true" aria-labelledby="payTitle">
+  <div class="modal-box">
+    <h3 id="payTitle" style="text-transform:uppercase;font-size:1.8rem">Complete Purchase</h3>
+    <div class="demo-flag"><b>Demo mode:</b> Razorpay keys are not added yet, so no real payment is taken. Add your keys in the <code>.env</code> file to accept real payments.</div>
+    <p id="payText" class="muted"></p>
+    <div style="display:flex;gap:10px;margin-top:18px"><button class="btn btn-red" id="payConfirm" style="flex:1">Simulate Payment</button><button class="btn btn-outline" id="payCancel">Cancel</button></div>
+  </div>
+</div>
+
+<script src="/js/app.js"></script>
+<script>
+  const { api, esc, inr, ICONS, embedHtml } = ZP;
+  const slug = new URLSearchParams(location.search).get('c');
+  let course, current = 0;
+  const $ = id => document.getElementById(id);
+
+  async function load() {
+    try { course = await api('/api/courses/' + encodeURIComponent(slug || '')); }
+    catch { $('layout').innerHTML = '<div class="empty" style="grid-column:1/-1">Course not found. <a class="red" href="/courses">See all courses</a></div>'; $('cTitle').textContent = 'Course not found'; return; }
+    document.title = course.title + ' | Zed Plus KENNEL';
+    $('heroBg').style.backgroundImage = `url('${course.thumbnail}')`;
+    $('crumbTitle').textContent = course.title;
+    $('cCat').textContent = course.category;
+    $('cTitle').textContent = course.title;
+    $('cSub').textContent = course.subtitle || '';
+    $('cTags').innerHTML = (course.tags || []).map(t => `<span>#${esc(t)}</span>`).join('');
+    $('cMeta').innerHTML = `<span>${ICONS.video}${course.lessonCount} Lessons</span><span>${ICONS.level}${esc(course.level)}</span><span>${ICONS.globe}${esc(course.language || '')}</span><span>${ICONS.users}By ${esc(course.instructor || 'Arun Kumar')}</span>`;
+    $('cDesc').textContent = course.description || '';
+    $('cInstr').textContent = course.instructor || 'Arun Kumar';
+    $('outcomes').innerHTML = (course.outcomes || []).map(o => `<li>${esc(o)}</li>`).join('') || '<li>Practical, step-by-step lessons</li>';
+    $('lessonCount').textContent = course.lessons.length + ' lessons';
+    renderBuy(); renderLessons(); play(0, false);
+  }
+
+  function renderBuy() {
+    const b = $('buyCard');
+    if (course.owned) {
+      b.innerHTML = `<span class="chip" style="background:#1f8a4c;color:#fff">You own this course</span><h3 style="margin:14px 0 6px">All lessons unlocked</h3><p class="muted" style="font-size:.9rem;margin:0">Pick any lesson from the list below.</p>`;
+      return;
+    }
+    const save = course.mrp > course.price ? Math.round((1 - course.price / course.mrp) * 100) : 0;
+    b.innerHTML = `<div class="price">${Number(course.price) ? inr(course.price) : 'Free'}${course.mrp > course.price ? `<s>${inr(course.mrp)}</s>` : ''}${save ? `<span class="save">${save}% OFF</span>` : ''}</div>
+      <button class="btn btn-red btn-block" id="buyBtn" style="margin-top:18px">${Number(course.price) ? 'Buy Now & Unlock All' : 'Enroll Free'}</button>
+      <ul><li>${ICONS.play}First lesson free to watch</li><li>${ICONS.video}${course.lessonCount} video lessons</li><li>${ICONS.check}Watch anytime, on any device</li><li>${ICONS.lock}Secure payment by Razorpay</li></ul>`;
+    $('buyBtn').onclick = buy;
+  }
+
+  function renderLessons() {
+    $('lessons').innerHTML = course.lessons.map((l, i) => `
+      <button class="lesson ${i === current ? 'active' : ''}" data-i="${i}">
+        <span class="n">${i + 1}</span>
+        <span class="t"><b>${esc(l.title)}</b><small>${esc(l.duration || '')}</small></span>
+        <span class="st">${l.free && !course.owned ? '<span class="free-tag">FREE</span>' : ''}${l.locked ? ICONS.lock : ICONS.play}</span>
+      </button>`).join('');
+    $('lessons').onclick = e => { const b = e.target.closest('.lesson'); if (b) play(+b.dataset.i, true); };
+  }
+
+  function play(i, autoplay) {
+    current = i;
+    const l = course.lessons[i];
+    $('npTag').textContent = `Lesson ${i + 1}${l.free && !course.owned ? ' · Free Preview' : ''}`;
+    $('npTitle').textContent = l.title;
+    $('npSummary').textContent = l.summary || '';
+    if (l.locked) {
+      $('player').innerHTML = `<div class="locked-screen" style="background-image:url('${course.thumbnail}')"><div>
+        <div class="lock-ic">${ICONS.lock}</div><h3 style="color:#fff;font-size:1.8rem;text-transform:uppercase">This lesson is locked</h3>
+        <p style="color:#ccc;max-width:380px;margin:0 auto 18px">Buy the course to unlock all ${course.lessonCount} lessons.</p>
+        <button class="btn btn-red" onclick="buy()">Unlock for ${inr(course.price)}</button></div></div>`;
+    } else if (l.videoUrl && l.playMode === 'youtube') {
+      const yid = ZP.ytId(l.videoUrl);
+      $('player').innerHTML = `<a class="yt-out" href="${esc(l.videoUrl)}" target="_blank" rel="noopener" style="background-image:url('${yid ? `https://i.ytimg.com/vi/${yid}/hqdefault.jpg` : course.thumbnail}')"><span class="yt-btn">${ICONS.play} Watch on YouTube</span><small>Opens in a new tab</small></a>`;
+    } else if (l.videoUrl) {
+      $('player').innerHTML = autoplay ? embedHtml(l.videoUrl, true)
+        : `<div class="video-card" style="position:absolute;inset:0;border:0;border-radius:0" data-video="${esc(l.videoUrl)}">${ZP.ytId(l.videoUrl) ? `<img src="https://i.ytimg.com/vi/${ZP.ytId(l.videoUrl)}/hqdefault.jpg" alt="">` : `<img src="${course.thumbnail}" alt="">`}<div class="play"><span>${ICONS.play}</span></div></div>`;
+    } else {
+      $('player').innerHTML = '<div class="locked-screen"><div><p style="color:#ccc">Video coming soon.</p></div></div>';
+    }
+    renderLessons();
+    if (autoplay && innerWidth < 1080) $('player').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  async function buy() {
+    const me = await api('/api/auth/me').catch(() => null);
+    if (!me) { location.href = '/login?next=' + encodeURIComponent(location.pathname + location.search); return; }
+    const btn = $('buyBtn'); if (btn) btn.disabled = true;
+    try {
+      const r = await api('/api/checkout/course/' + course.id, { method: 'POST' });
+      if (r.owned) return reloadUnlocked();
+      if (r.demo) return demoPay(r);
+      await loadRazorpay();
+      const rzp = new Razorpay({
+        key: r.keyId, order_id: r.orderId, amount: r.amount, currency: r.currency,
+        name: 'Zed Plus KENNEL', description: r.title, image: location.origin + '/img/logo.svg', prefill: r.prefill,
+        theme: { color: '#E10A0F' },
+        handler: async resp => {
+          try { await api('/api/checkout/verify', { method: 'POST', body: resp }); reloadUnlocked(); }
+          catch (e) { alert(e.message); }
+        },
+        modal: { ondismiss: () => { if (btn) btn.disabled = false; } },
+      });
+      rzp.open();
+    } catch (e) { alert(e.message); if (btn) btn.disabled = false; }
+  }
+  window.buy = buy;
+
+  function loadRazorpay() {
+    return window.Razorpay ? Promise.resolve() : new Promise((res, rej) => {
+      const s = document.createElement('script'); s.src = 'https://checkout.razorpay.com/v1/checkout.js'; s.onload = res; s.onerror = () => rej(new Error('Could not load payment window.'));
+      document.head.appendChild(s);
+    });
+  }
+
+  function demoPay(order) {
+    const m = $('payModal');
+    $('payText').textContent = `${order.title} — ${inr(order.amount)}`;
+    m.classList.add('open');
+    $('payCancel').onclick = () => { m.classList.remove('open'); const b = $('buyBtn'); if (b) b.disabled = false; };
+    $('payConfirm').onclick = async () => {
+      try { await api('/api/checkout/demo-complete', { method: 'POST', body: { orderId: order.orderId } }); m.classList.remove('open'); reloadUnlocked(); }
+      catch (e) { alert(e.message); }
+    };
+  }
+
+  async function reloadUnlocked() {
+    course = await api('/api/courses/' + encodeURIComponent(slug));
+    renderBuy(); play(current, false);
+  }
+
+  load();
+</script>
+</body>
+</html>

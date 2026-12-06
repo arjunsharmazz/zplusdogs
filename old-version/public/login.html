@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Login | Zed Plus KENNEL</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/img/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css">
+<script>try{var t=localStorage.getItem('zp-theme')}catch(e){}document.documentElement.setAttribute('data-theme',t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'))</script>
+</head>
+<body>
+
+<div class="auth-wrap">
+  <div class="auth-side"><div class="txt"><div class="eyebrow" style="color:#ff4a4f">Zed Plus Learning</div><h2>Learn From a Working-Dog Kennel</h2><p style="color:#ddd">Access your courses anytime — your purchases stay in your account.</p></div></div>
+  <div class="auth-main">
+    <div class="auth-box">
+      <div class="tabs"><button id="tLogin" class="active">Login</button><button id="tSignup">Create Account</button></div>
+      <div class="alert" id="msg"></div>
+      <form id="loginForm">
+        <div class="field"><label for="le">Email</label><input id="le" name="email" type="email" required autocomplete="email"></div>
+        <div class="field"><label for="lp">Password</label><input id="lp" name="password" type="password" required autocomplete="current-password"></div>
+        <button class="btn btn-red btn-block" type="submit">Login</button>
+      </form>
+      <form id="signupForm" hidden>
+        <div class="field"><label for="sn">Full name</label><input id="sn" name="name" required autocomplete="name"></div>
+        <div class="field"><label for="se">Email</label><input id="se" name="email" type="email" required autocomplete="email"></div>
+        <div class="field"><label for="sp">Phone / WhatsApp</label><input id="sp" name="phone" inputmode="tel" autocomplete="tel"></div>
+        <div class="field"><label for="spw">Password (min 6 characters)</label><input id="spw" name="password" type="password" minlength="6" required autocomplete="new-password"></div>
+        <button class="btn btn-red btn-block" type="submit">Create Account</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script src="/js/app.js"></script>
+<script>
+  const lf = document.getElementById('loginForm'), sf = document.getElementById('signupForm'), msg = document.getElementById('msg');
+  const tL = document.getElementById('tLogin'), tS = document.getElementById('tSignup');
+  const next = (() => { const n = new URLSearchParams(location.search).get('next') || '/my-courses'; return n.startsWith('/') && !n.startsWith('//') ? n : '/my-courses'; })();
+  function tab(signup) { sf.hidden = !signup; lf.hidden = signup; tS.classList.toggle('active', signup); tL.classList.toggle('active', !signup); msg.className = 'alert'; }
+  tL.onclick = () => tab(false); tS.onclick = () => tab(true);
+  async function submit(form, url) {
+    const b = form.querySelector('button'); b.disabled = true;
+    try { await ZP.api(url, { method: 'POST', body: Object.fromEntries(new FormData(form)) }); location.href = next; }
+    catch (e) { msg.className = 'alert err show'; msg.textContent = e.message; b.disabled = false; }
+  }
+  lf.onsubmit = e => { e.preventDefault(); submit(lf, '/api/auth/login'); };
+  sf.onsubmit = e => { e.preventDefault(); submit(sf, '/api/auth/signup'); };
+</script>
+</body>
+</html>

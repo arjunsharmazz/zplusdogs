@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Our Clients | Zed Plus KENNEL</title>
+<meta name="description" content="People who have trusted Zed Plus KENNEL, Meerut, for dogs, puppies and dog training.">
+<link rel="icon" href="/img/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css">
+<script>try{var t=localStorage.getItem('zp-theme')}catch(e){}document.documentElement.setAttribute('data-theme',t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'))</script>
+</head>
+<body>
+
+<section class="page-hero">
+  <div class="bg" style="background-image:url('/img/gsd-pair.jpg');background-position:center 40%"></div>
+  <div class="container">
+    <div class="crumbs"><a href="/">Home</a> / Clients</div>
+    <div class="eyebrow">Trusted By</div>
+    <h1>Our Clients</h1>
+    <p class="lead">Some of the people who have trusted Zed Plus KENNEL with their dogs.</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="client-grid" id="clientGrid"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+  </div>
+</section>
+
+<section class="section alt">
+  <div class="container" style="text-align:center">
+    <div class="eyebrow">Your dog next?</div>
+    <h2>Get a puppy or start training with Zed Plus</h2>
+    <p class="lead" style="margin:0 auto 24px;max-width:560px">Tell us about your home and what you need. Arun Kumar will guide you personally.</p>
+    <a href="/contact" class="btn btn-red">Send an Enquiry</a>
+  </div>
+</section>
+
+<script src="/js/app.js"></script>
+<script>
+  const { api, esc } = ZP;
+  const initials = n => String(n || '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
+  window.clientCard = c => `<article class="client-card reveal${c.featured ? ' featured' : ''}">
+      <div class="client-photo">${c.photo ? `<img src="${esc(c.photo)}" alt="${esc(c.name)}" loading="lazy">` : `<span>${esc(initials(c.name))}</span>`}</div>
+      <h3>${esc(c.name)}</h3>
+      ${c.designation ? `<div class="client-role">${esc(c.designation)}</div>` : ''}
+      ${c.breed || c.service ? `<div class="tag-row" style="justify-content:center">${[c.breed, c.service].filter(Boolean).map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
+      ${c.testimonial ? `<blockquote>“${esc(c.testimonial)}”</blockquote>` : ''}
+    </article>`;
+  api('/api/clients').then(list => {
+    const g = document.getElementById('clientGrid');
+    g.innerHTML = list.length ? list.map(clientCard).join('') : '<div class="empty" style="grid-column:1/-1">Client list coming soon.</div>';
+    ZP.reveal(g);
+  }).catch(() => { document.getElementById('clientGrid').innerHTML = '<div class="empty" style="grid-column:1/-1">Could not load clients.</div>'; });
+</script>
+</body>
+</html>

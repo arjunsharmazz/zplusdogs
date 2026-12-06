@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin Login | Zed Plus KENNEL</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="/img/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/admin/admin.css">
+<script>try{var t=localStorage.getItem('zp-theme')}catch(e){}document.documentElement.setAttribute('data-theme',t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'))</script>
+</head>
+<body class="admin">
+<div class="adm-login">
+  <form id="admLogin" class="form-card login-card">
+    <div class="login-logo"><img src="/img/logo.png" alt="Zed Plus Working Dog logo"></div>
+    <h1 class="login-title">Admin Login</h1>
+    <p class="muted" style="text-align:center;margin:-4px 0 22px;font-size:.92rem">Manage courses, clients, sales and enquiries</p>
+    <div class="alert" id="loginMsg"></div>
+    <div class="field" style="margin-bottom:14px"><label for="ae">Admin email</label><input id="ae" name="email" type="email" required autocomplete="username"></div>
+    <div class="field" style="margin-bottom:18px"><label for="ap">Password</label><input id="ap" name="password" type="password" required autocomplete="current-password"></div>
+    <button class="btn btn-red btn-block" id="loginBtn">Login to Admin Panel</button>
+    <p class="muted" style="font-size:.8rem;margin:16px 0 0;text-align:center"><a href="/" class="red">← Back to website</a></p>
+  </form>
+</div>
+<script>
+  // already logged in? go straight to the dashboard
+  fetch('/api/admin/me', { credentials: 'same-origin' }).then(r => r.json()).then(m => { if (m.isAdmin) location.replace('/admin/'); }).catch(() => {});
+  const f = document.getElementById('admLogin'), msg = document.getElementById('loginMsg'), btn = document.getElementById('loginBtn');
+  f.onsubmit = async e => {
+    e.preventDefault(); btn.disabled = true;
+    try {
+      const r = await fetch('/api/admin/login', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.fromEntries(new FormData(f))) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || 'Login failed');
+      location.replace('/admin/' + (location.hash || ''));
+    } catch (err) { msg.className = 'alert err show'; msg.textContent = err.message; btn.disabled = false; }
+  };
+</script>
+</body>
+</html>

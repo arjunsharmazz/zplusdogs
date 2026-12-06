@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Zed Plus logo">
+  <!-- Fallback mark (red Z + plus, like the real logo). Save the real logo as public/img/logo.png to replace it. -->
+  <path d="M12 20h36v7L26 50h22v7H10v-7l22-23H12z" fill="#E10A0F"/>
+  <path d="M46 4v16M38 12h16" stroke="#E10A0F" stroke-width="5" stroke-linecap="square"/>
+</svg>

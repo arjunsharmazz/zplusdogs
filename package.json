@@ -1,0 +1,13 @@
+{
+  "name": "zedplus",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Zed Plus KENNEL – React frontend + Node.js backend",
+  "scripts": {
+    "install:all": "npm install --prefix backend && npm install --prefix frontend",
+    "dev": "node dev.js",
+    "build": "npm run build --prefix frontend",
+    "start": "npm start --prefix backend",
+    "set-admin": "npm run set-admin --prefix backend"
+  }
+}
