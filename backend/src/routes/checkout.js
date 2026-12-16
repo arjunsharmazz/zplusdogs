@@ -1,37 +1,50 @@
 // Checkout: Razorpay orders + signature verification, free enrolment and demo mode
 const crypto = require('crypto');
 const router = require('express').Router();
-const { db, save } = require('../db');
+const { User, Course, Order, Purchase } = require('../models');
 const { requireUser } = require('../middleware');
-const { uid, nowIso, safeEqual, rzpKey, rzpSecret, rzpWebhookSecret, paymentsLive, hasAccess, userById } = require('../utils');
+const {
+  uid, wrap, safeEqual, getSettings, rzpKey, rzpSecret, rzpWebhookSecret, paymentsLive, hasAccess, ownedCourseIds,
+} = require('../utils');
 
-function grantAccess(userId, course, amount, extra = {}) {
-  if (!course || db.purchases.some(p => p.userId === userId && p.courseId === course.id)) return;
-  db.purchases.push({ id: uid(), userId, courseId: course.id, amount, createdAt: nowIso(), ...extra });
-  save();
+// give the student the course; the unique (userId, courseId) index makes this safe to call twice
+async function grantAccess(userId, courseId, amount, extra = {}) {
+  if (!courseId || !(await Course.exists({ id: courseId }))) return;
+  await Purchase.updateOne(
+    { userId, courseId },
+    { $setOnInsert: { id: uid(), userId, courseId, amount, createdAt: new Date(), ...extra } },
+    { upsert: true },
+  ).catch(e => { if (e.code !== 11000) throw e; });
 }
 
-router.post('/checkout/course/:courseId', requireUser, async (req, res) => {
-  const course = db.courses.find(c => c.id === req.params.courseId && c.published);
+// mark an order paid exactly once; returns the order, or null if it was not found / already paid
+const markPaid = (filter, paymentId) => Order.findOneAndUpdate(
+  { ...filter, status: { $ne: 'paid' } },
+  { $set: { status: 'paid', paidAt: new Date(), ...(paymentId ? { paymentId } : {}) } },
+  { new: true },
+).lean();
+
+router.post('/checkout/course/:courseId', requireUser, wrap(async (req, res) => {
+  const course = await Course.findOne({ id: String(req.params.courseId), published: true }).lean();
   if (!course) return res.status(404).json({ error: 'Course not found' });
-  if (hasAccess(req, course)) return res.json({ owned: true });
-  const user = userById(req.session.userId);
+  const user = await User.findOne({ id: req.session.userId }).lean();
   if (!user) return res.status(401).json({ error: 'Please log in first.' });
+  if (hasAccess(req, course, await ownedCourseIds(req))) return res.json({ owned: true });
 
   if (Number(course.price) === 0) {
-    grantAccess(user.id, course, 0, { method: 'free' });
+    await grantAccess(user.id, course.id, 0, { method: 'free' });
     return res.json({ owned: true });
   }
 
-  if (!paymentsLive()) {
+  const s = await getSettings();
+  if (!paymentsLive(s)) {
     const demoToken = uid();
-    db.orders.push({ id: demoToken, userId: user.id, courseId: course.id, amount: course.price, status: 'created', demo: true, createdAt: nowIso() });
-    save();
+    await Order.create({ id: demoToken, userId: user.id, courseId: course.id, amount: course.price, status: 'created', demo: true });
     return res.json({ demo: true, orderId: demoToken, amount: course.price, title: course.title });
   }
 
   try {
-    const key = rzpKey(), secret = rzpSecret();
+    const key = rzpKey(s), secret = rzpSecret(s);
     const r = await fetch('https://api.razorpay.com/v1/orders', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Basic ' + Buffer.from(key + ':' + secret).toString('base64') },
@@ -42,8 +55,7 @@ router.post('/checkout/course/:courseId', requireUser, async (req, res) => {
     });
     const order = await r.json();
     if (!r.ok) throw new Error(order?.error?.description || 'Razorpay error');
-    db.orders.push({ id: order.id, userId: user.id, courseId: course.id, amount: course.price, status: 'created', createdAt: nowIso() });
-    save();
+    await Order.create({ id: order.id, userId: user.id, courseId: course.id, amount: course.price, status: 'created' });
     res.json({
       keyId: key, orderId: order.id, amount: order.amount, currency: 'INR', title: course.title,
       prefill: { name: user.name, email: user.email, contact: user.phone },
@@ -52,36 +64,37 @@ router.post('/checkout/course/:courseId', requireUser, async (req, res) => {
     console.error('Razorpay order failed:', e.message);
     res.status(502).json({ error: 'Could not start the payment. Please try again.' });
   }
-});
+}));
 
 // Access is granted ONLY after Razorpay's payment signature is verified here.
-router.post('/checkout/verify', requireUser, (req, res) => {
-  const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body || {};
-  const order = db.orders.find(o => o.id === razorpay_order_id && o.userId === req.session.userId && !o.demo);
-  if (!order || !paymentsLive()) return res.status(400).json({ error: 'Unknown order' });
-  const expected = crypto.createHmac('sha256', rzpSecret()).update(razorpay_order_id + '|' + razorpay_payment_id).digest('hex');
-  if (!safeEqual(expected, razorpay_signature || '')) return res.status(400).json({ error: 'Payment verification failed.' });
-  order.status = 'paid'; order.paymentId = razorpay_payment_id;
-  grantAccess(order.userId, db.courses.find(c => c.id === order.courseId), order.amount,
-    { orderId: order.id, paymentId: razorpay_payment_id, method: 'razorpay' });
+router.post('/checkout/verify', requireUser, wrap(async (req, res) => {
+  const b = req.body || {};
+  const orderId = String(b.razorpay_order_id || ''), paymentId = String(b.razorpay_payment_id || '');
+  const s = await getSettings();
+  const order = await Order.findOne({ id: orderId, userId: req.session.userId, demo: { $ne: true } }).lean();
+  if (!order || !paymentsLive(s)) return res.status(400).json({ error: 'Unknown order' });
+  const expected = crypto.createHmac('sha256', rzpSecret(s)).update(orderId + '|' + paymentId).digest('hex');
+  if (!safeEqual(expected, String(b.razorpay_signature || ''))) return res.status(400).json({ error: 'Payment verification failed.' });
+  await markPaid({ id: order.id }, paymentId);
+  await grantAccess(order.userId, order.courseId, order.amount, { orderId: order.id, paymentId, method: 'razorpay' });
   res.json({ ok: true });
-});
+}));
 
 // Demo mode only: simulates a successful payment when no Razorpay keys are configured.
-router.post('/checkout/demo-complete', requireUser, (req, res) => {
-  if (paymentsLive()) return res.status(403).json({ error: 'Demo payments are disabled.' });
-  const order = db.orders.find(o => o.id === req.body?.orderId && o.userId === req.session.userId && o.demo);
+router.post('/checkout/demo-complete', requireUser, wrap(async (req, res) => {
+  if (paymentsLive(await getSettings())) return res.status(403).json({ error: 'Demo payments are disabled.' });
+  const order = await Order.findOne({ id: String(req.body?.orderId || ''), userId: req.session.userId, demo: true }).lean();
   if (!order) return res.status(400).json({ error: 'Unknown order' });
-  order.status = 'paid';
-  grantAccess(order.userId, db.courses.find(c => c.id === order.courseId), order.amount, { orderId: order.id, method: 'demo' });
+  await markPaid({ id: order.id });
+  await grantAccess(order.userId, order.courseId, order.amount, { orderId: order.id, method: 'demo' });
   res.json({ ok: true });
-});
+}));
 
 // Razorpay webhook (backup): unlocks the course even if the student closed the tab right after paying.
 // Razorpay Dashboard → Webhooks → URL: https://YOUR-SITE/api/checkout/webhook, events: payment.captured, order.paid
 // Mounted in app.js with express.raw() because the signature is computed over the exact raw body.
-function webhook(req, res) {
-  const secret = rzpWebhookSecret();
+async function webhook(req, res) {
+  const secret = rzpWebhookSecret(await getSettings());
   if (!secret) return res.status(503).json({ error: 'Webhook secret not set' });
   const raw = Buffer.isBuffer(req.body) ? req.body : Buffer.from('');
   const expected = crypto.createHmac('sha256', secret).update(raw).digest('hex');
@@ -91,13 +104,11 @@ function webhook(req, res) {
   const pay = evt?.payload?.payment?.entity;
   const orderId = evt?.payload?.order?.entity?.id || pay?.order_id;
   if (['payment.captured', 'order.paid'].includes(evt?.event) && orderId) {
-    const order = db.orders.find(o => o.id === orderId && !o.demo);
+    const order = await Order.findOne({ id: String(orderId), demo: { $ne: true } }).lean();
     if (order) {
-      order.status = 'paid';
-      if (pay?.id) order.paymentId = pay.id;
-      grantAccess(order.userId, db.courses.find(c => c.id === order.courseId), order.amount,
+      await markPaid({ id: order.id }, pay?.id);
+      await grantAccess(order.userId, order.courseId, order.amount,
         { orderId: order.id, paymentId: pay?.id || order.paymentId, method: 'razorpay' });
-      save();
     }
   }
   res.json({ ok: true });

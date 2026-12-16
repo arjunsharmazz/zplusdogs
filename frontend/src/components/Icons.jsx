@@ -28,6 +28,7 @@ export const Pin = p => svg(p, <><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19
 export const Arrow = p => svg(p, <path d="M5 12h14M13 6l6 6-6 6" />, { ...S, strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round', width: 18, height: 18 });
 export const YouTube = p => svg(p, <path d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12 31 31 0 0 0 1 16.8a3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1c.4-1.6.5-4.8.5-4.8s0-3.2-.5-4.8zM9.7 15V9l5.8 3z" />, { fill: 'currentColor' });
 export const Instagram = p => svg(p, <><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="1" fill="currentColor" /></>, S);
+export const Facebook = p => svg(p, <path d="M14 8.5V6.8c0-.8.2-1.3 1.4-1.3H17V2.3c-.3 0-1.3-.1-2.4-.1-2.4 0-4 1.4-4 4.1v2.2H8v3.6h2.6V22H14V12.1h2.7l.4-3.6z" />, { fill: 'currentColor' });
 export const Helicopter = p => svg(p, <path d="M3 12h18M12 3v4M5 7h14M8 21l4-9 4 9" />, { ...S, strokeLinecap: 'round' });
 export const Cap = p => svg(p, <><path d="M2 9l10-5 10 5-10 5z" /><path d="M6 11v5c3 2.5 9 2.5 12 0v-5" /></>, { ...S, strokeLinejoin: 'round' });
 

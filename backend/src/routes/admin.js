@@ -1,72 +1,66 @@
-// Admin API (one admin account from .env). 5 wrong logins from one IP = locked for 15 minutes.
+// Admin API (one admin account, stored in MongoDB "admins"). 5 wrong logins from one IP = locked for 15 minutes.
 const router = require('express').Router();
-const { db, save } = require('../db');
-const { ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_PASSWORD_HASH } = require('../config');
-const { requireAdmin, upload } = require('../middleware');
+const { Admin, User, Course, Order, Purchase, Enquiry, Client, Setting } = require('../models');
+const { requireAdmin, upload, saveUpload } = require('../middleware');
 const {
-  uid, slugify, nowIso, checkPassword, safeEqual, parseList, isTrue,
-  rzpKey, rzpSecret, rzpWebhookSecret, googleClientId, paymentsLive, paymentMode, contactSettings, userById, sortClients,
+  uid, wrap, slugify, checkPassword, safeEqual, parseList, isTrue, clean, getSettings,
+  rzpKey, rzpSecret, rzpWebhookSecret, googleClientId, paymentsLive, paymentMode, contactSettings, sortClients,
 } = require('../utils');
 
 // ---------- login ----------
-const loginFails = new Map();
-function adminPasswordOk(pw) {
-  if (ADMIN_PASSWORD_HASH) {
-    const [salt, hash] = ADMIN_PASSWORD_HASH.split(':');
-    return Boolean(salt && hash) && checkPassword(pw, salt, hash);
-  }
-  return safeEqual(pw, ADMIN_PASSWORD);
-}
+const loginLimiter = require('../utils').rateLimiter('admin', 5, 15);
 
-router.post('/login', (req, res) => {
+router.post('/login', wrap(async (req, res) => {
   const { email, password } = req.body || {};
-  if (!ADMIN_EMAIL || (!ADMIN_PASSWORD && !ADMIN_PASSWORD_HASH))
-    return res.status(500).json({ error: 'Admin login is not set up. Run: npm run set-admin' });
-  const ip = req.ip, now = Date.now(), f = loginFails.get(ip);
-  if (f && f.until > now)
-    return res.status(429).json({ error: `Too many wrong attempts. Try again in ${Math.ceil((f.until - now) / 60000)} minutes.` });
-  const okEmail = safeEqual(String(email || '').trim().toLowerCase(), ADMIN_EMAIL);
-  const okPass = adminPasswordOk(String(password || ''));
+  const admin = await Admin.findById('admin').lean();
+  if (!admin) return res.status(500).json({ error: 'Admin login is not set up. Run: npm run set-admin' });
+  const wait = await loginLimiter.blockedFor(req.ip);
+  if (wait) return res.status(429).json({ error: `Too many wrong attempts. Try again in ${wait} minutes.` });
+  const okEmail = safeEqual(String(email || '').trim().toLowerCase(), admin.email);
+  const okPass = checkPassword(String(password || ''), admin.salt, admin.hash);
   if (!okEmail || !okPass) {
-    const n = (f && f.until && f.until <= now ? 0 : (f?.count || 0)) + 1;
-    loginFails.set(ip, { count: n, until: n >= 5 ? now + 15 * 60000 : 0 });
+    await loginLimiter.fail(req.ip);
     return res.status(401).json({ error: 'Incorrect admin email or password.' });
   }
-  loginFails.delete(ip);
+  await loginLimiter.reset(req.ip);
   req.session.regenerate(err => {
     if (err) return res.status(500).json({ error: 'Login failed, please try again.' });
     req.session.isAdmin = true;
     res.json({ ok: true });
   });
-});
+}));
 router.post('/logout', (req, res) => { req.session.isAdmin = false; res.json({ ok: true }); });
-router.get('/me', (req, res) => res.json({
-  isAdmin: Boolean(req.session.isAdmin), paymentsLive: paymentsLive(), paymentMode: paymentMode(),
+router.get('/me', wrap(async (req, res) => {
+  const s = await getSettings();
+  res.json({ isAdmin: Boolean(req.session.isAdmin), paymentsLive: paymentsLive(s), paymentMode: paymentMode(s) });
 }));
 
 // everything below needs an admin session
 router.use(requireAdmin);
 
-router.get('/stats', (req, res) => {
-  const paid = db.purchases.filter(p => p.method !== 'demo');
-  res.json({
-    courses: db.courses.length, published: db.courses.filter(c => c.published).length,
-    students: db.users.length, sales: db.purchases.length, clients: db.clients.length,
-    revenue: paid.reduce((s, p) => s + Number(p.amount || 0), 0),
-    unreadEnquiries: db.enquiries.filter(e => !e.read).length,
-  });
-});
+router.get('/stats', wrap(async (req, res) => {
+  const [courses, published, students, sales, clients, unreadEnquiries, rev] = await Promise.all([
+    Course.countDocuments(), Course.countDocuments({ published: true }), User.countDocuments(),
+    Purchase.countDocuments(), Client.countDocuments(), Enquiry.countDocuments({ read: { $ne: true } }),
+    Purchase.aggregate([{ $match: { method: { $ne: 'demo' } } }, { $group: { _id: null, total: { $sum: '$amount' } } }]),
+  ]);
+  res.json({ courses, published, students, sales, clients, revenue: rev[0]?.total || 0, unreadEnquiries });
+}));
 
 // ---------- courses ----------
-router.get('/courses', (req, res) => res.json(db.courses.map(c => ({
-  ...c, sales: db.purchases.filter(p => p.courseId === c.id).length,
-}))));
+router.get('/courses', wrap(async (req, res) => {
+  const [courses, counts] = await Promise.all([
+    Course.find().sort({ createdAt: -1, _id: 1 }).lean(),
+    Purchase.aggregate([{ $group: { _id: '$courseId', n: { $sum: 1 } } }]),
+  ]);
+  const sales = new Map(counts.map(c => [c._id, c.n]));
+  res.json(courses.map(c => ({ ...clean(c), sales: sales.get(c.id) || 0 })));
+}));
 
-function courseFromBody(body, existing = {}) {
+function courseFromBody(body) {
   let lessons = [];
   try { lessons = JSON.parse(body.lessons || '[]'); } catch { /* ignore */ }
   return {
-    ...existing,
     title: String(body.title || '').trim().slice(0, 140),
     subtitle: String(body.subtitle || '').slice(0, 240),
     category: String(body.category || 'Dog Training').slice(0, 60),
@@ -80,7 +74,7 @@ function courseFromBody(body, existing = {}) {
     tags: parseList(body.tags, 15).map(t => t.slice(0, 40)),
     outcomes: parseList(body.outcomes, 20),
     lessons: (Array.isArray(lessons) ? lessons : []).filter(l => l && l.title).map(l => ({
-      id: l.id || uid(), title: String(l.title).slice(0, 160), duration: String(l.duration || '').slice(0, 20),
+      id: String(l.id || uid()), title: String(l.title).slice(0, 160), duration: String(l.duration || '').slice(0, 20),
       summary: String(l.summary || '').slice(0, 600), videoUrl: String(l.videoUrl || '').trim().slice(0, 500),
       playMode: l.playMode === 'youtube' ? 'youtube' : 'embed',
       free: isTrue(l.free), // free preview; every other lesson stays locked until the course is bought
@@ -88,39 +82,40 @@ function courseFromBody(body, existing = {}) {
   };
 }
 
-router.post('/courses', upload.single('thumbnail'), (req, res) => {
-  const c = courseFromBody(req.body, { id: uid(), createdAt: nowIso() });
+router.post('/courses', upload.single('thumbnail'), wrap(async (req, res) => {
+  const c = courseFromBody(req.body);
   if (!c.title) return res.status(400).json({ error: 'Title is required.' });
-  let slug = slugify(c.title);
-  while (db.courses.some(x => x.slug === slug)) slug += '-' + uid().slice(0, 4);
-  c.slug = slug;
-  c.thumbnail = req.file ? '/uploads/' + req.file.filename : (req.body.thumbnailUrl || '/img/gsd-sit.jpg');
-  db.courses.unshift(c); save();
-  res.json(c);
-});
+  c.id = uid();
+  c.thumbnail = (await saveUpload(req.file)) || String(req.body.thumbnailUrl || '/img/gsd-sit.jpg').slice(0, 500);
+  const base = slugify(c.title);
+  for (let slug = base, i = 0; ; slug = base + '-' + uid().slice(0, 4), i++) {
+    try { return res.json((await Course.create({ ...c, slug })).toJSON()); }
+    catch (e) { if (e.code !== 11000 || !e.keyPattern?.slug || i > 5) throw e; } // slug taken → try another
+  }
+}));
 
-router.put('/courses/:id', upload.single('thumbnail'), (req, res) => {
-  const i = db.courses.findIndex(c => c.id === req.params.id);
-  if (i < 0) return res.status(404).json({ error: 'Course not found' });
-  const c = courseFromBody(req.body, db.courses[i]);
+router.put('/courses/:id', upload.single('thumbnail'), wrap(async (req, res) => {
+  const c = courseFromBody(req.body);
   if (!c.title) return res.status(400).json({ error: 'Title is required.' });
-  if (req.file) c.thumbnail = '/uploads/' + req.file.filename;
-  c.updatedAt = nowIso();
-  db.courses[i] = c; save();
-  res.json(c);
-});
+  const img = await saveUpload(req.file);
+  if (img) c.thumbnail = img;
+  c.updatedAt = new Date();
+  const doc = await Course.findOneAndUpdate({ id: String(req.params.id) }, { $set: c }, { new: true }).lean();
+  if (!doc) return res.status(404).json({ error: 'Course not found' });
+  res.json(clean(doc));
+}));
 
-router.delete('/courses/:id', (req, res) => {
-  db.courses = db.courses.filter(c => c.id !== req.params.id); save();
+router.delete('/courses/:id', wrap(async (req, res) => {
+  await Course.deleteOne({ id: String(req.params.id) });
   res.json({ ok: true });
-});
+}));
 
 // ---------- clients ----------
-router.get('/clients', (req, res) => res.json(sortClients(db.clients)));
+router.get('/clients', wrap(async (req, res) =>
+  res.json(sortClients((await Client.find().sort({ _id: 1 }).lean()).map(clean)))));
 
-function clientFromBody(b, existing = {}) {
+function clientFromBody(b) {
   return {
-    ...existing,
     name: String(b.name || '').trim().slice(0, 120),
     designation: String(b.designation || '').slice(0, 160),
     breed: String(b.breed || '').slice(0, 120),
@@ -132,39 +127,41 @@ function clientFromBody(b, existing = {}) {
   };
 }
 
-router.post('/clients', upload.single('photo'), (req, res) => {
-  const c = clientFromBody(req.body, { id: uid(), createdAt: nowIso(), photo: '' });
+router.post('/clients', upload.single('photo'), wrap(async (req, res) => {
+  const c = clientFromBody(req.body);
   if (!c.name) return res.status(400).json({ error: 'Client name is required.' });
-  if (req.file) c.photo = '/uploads/' + req.file.filename;
-  db.clients.push(c); save();
-  res.json(c);
-});
-
-router.put('/clients/:id', upload.single('photo'), (req, res) => {
-  const i = db.clients.findIndex(c => c.id === req.params.id);
-  if (i < 0) return res.status(404).json({ error: 'Client not found' });
-  const c = clientFromBody(req.body, db.clients[i]);
-  if (!c.name) return res.status(400).json({ error: 'Client name is required.' });
-  if (req.file) c.photo = '/uploads/' + req.file.filename;
-  if (req.body.removePhoto === 'true') c.photo = '';
-  db.clients[i] = c; save();
-  res.json(c);
-});
-
-router.delete('/clients/:id', (req, res) => {
-  db.clients = db.clients.filter(c => c.id !== req.params.id); save();
-  res.json({ ok: true });
-});
-
-// ---------- settings (the Razorpay secret is never sent back) ----------
-router.get('/settings', (req, res) => res.json({
-  razorpayKeyId: rzpKey(), razorpaySecretSet: Boolean(rzpSecret()), razorpayWebhookSecretSet: Boolean(rzpWebhookSecret()),
-  googleClientId: googleClientId(), ...contactSettings(), paymentMode: paymentMode(),
+  const doc = await Client.create({ ...c, id: uid(), photo: (await saveUpload(req.file)) || '' });
+  res.json(doc.toJSON());
 }));
 
-router.put('/settings', (req, res) => {
+router.put('/clients/:id', upload.single('photo'), wrap(async (req, res) => {
+  const c = clientFromBody(req.body);
+  if (!c.name) return res.status(400).json({ error: 'Client name is required.' });
+  const img = await saveUpload(req.file);
+  if (img) c.photo = img;
+  if (req.body.removePhoto === 'true') c.photo = '';
+  const doc = await Client.findOneAndUpdate({ id: String(req.params.id) }, { $set: c }, { new: true }).lean();
+  if (!doc) return res.status(404).json({ error: 'Client not found' });
+  res.json(clean(doc));
+}));
+
+router.delete('/clients/:id', wrap(async (req, res) => {
+  await Client.deleteOne({ id: String(req.params.id) });
+  res.json({ ok: true });
+}));
+
+// ---------- settings (the Razorpay secret is never sent back) ----------
+router.get('/settings', wrap(async (req, res) => {
+  const s = await getSettings();
+  res.json({
+    razorpayKeyId: rzpKey(s), razorpaySecretSet: Boolean(rzpSecret(s)), razorpayWebhookSecretSet: Boolean(rzpWebhookSecret(s)),
+    googleClientId: googleClientId(s), ...contactSettings(s), paymentMode: paymentMode(s),
+  });
+}));
+
+router.put('/settings', wrap(async (req, res) => {
   const b = req.body || {};
-  const s = db.settings;
+  const s = {};
   if (typeof b.razorpayKeyId === 'string') {
     const k = b.razorpayKeyId.trim();
     if (k && !/^rzp_(test|live)_[A-Za-z0-9]+$/.test(k))
@@ -187,26 +184,42 @@ router.put('/settings', (req, res) => {
     if (e && !/^\S+@\S+\.\S+$/.test(e)) return res.status(400).json({ error: 'Enter a valid email or leave it empty.' });
     s.email = e;
   }
-  save();
-  res.json({ ok: true, paymentsLive: paymentsLive() });
-});
+  await Setting.updateOne({ _id: 'site' }, { $set: s }, { upsert: true });
+  res.json({ ok: true, paymentsLive: paymentsLive(await getSettings()) });
+}));
 
-// ---------- sales / students / enquiries ----------
-router.get('/sales', (req, res) => res.json(db.purchases.slice().reverse().map(p => {
-  const u = userById(p.userId), c = db.courses.find(x => x.id === p.courseId);
-  return { ...p, userName: u?.name, userEmail: u?.email, courseTitle: c?.title || '(deleted course)' };
-})));
+// ---------- sales / students / enquiries / orders ----------
+router.get('/sales', wrap(async (req, res) => {
+  const sales = await Purchase.find().sort({ createdAt: -1, _id: -1 }).lean();
+  const [users, courses] = await Promise.all([
+    User.find({ id: { $in: [...new Set(sales.map(p => p.userId))] } }, { id: 1, name: 1, email: 1 }).lean(),
+    Course.find({ id: { $in: [...new Set(sales.map(p => p.courseId))] } }, { id: 1, title: 1 }).lean(),
+  ]);
+  const u = new Map(users.map(x => [x.id, x])), c = new Map(courses.map(x => [x.id, x]));
+  res.json(sales.map(p => ({
+    ...clean(p), userName: u.get(p.userId)?.name, userEmail: u.get(p.userId)?.email,
+    courseTitle: c.get(p.courseId)?.title || '(deleted course)',
+  })));
+}));
 
-router.get('/students', (req, res) => res.json(db.users.map(u => ({
-  id: u.id, name: u.name, email: u.email, phone: u.phone, createdAt: u.createdAt,
-  courses: db.purchases.filter(p => p.userId === u.id).length,
-}))));
+router.get('/students', wrap(async (req, res) => {
+  const [users, counts] = await Promise.all([
+    User.find({}, { id: 1, name: 1, email: 1, phone: 1, createdAt: 1, _id: 0 }).sort({ createdAt: 1, _id: 1 }).lean(),
+    Purchase.aggregate([{ $group: { _id: '$userId', n: { $sum: 1 } } }]),
+  ]);
+  const n = new Map(counts.map(c => [c._id, c.n]));
+  res.json(users.map(u => ({ ...u, courses: n.get(u.id) || 0 })));
+}));
 
-router.get('/enquiries', (req, res) => res.json(db.enquiries));
-router.post('/enquiries/:id/read', (req, res) => {
-  const e = db.enquiries.find(x => x.id === req.params.id);
-  if (e) { e.read = true; save(); }
+router.get('/enquiries', wrap(async (req, res) =>
+  res.json((await Enquiry.find().sort({ createdAt: -1, _id: -1 }).lean()).map(clean))));
+router.post('/enquiries/:id/read', wrap(async (req, res) => {
+  await Enquiry.updateOne({ id: String(req.params.id) }, { $set: { read: true } });
   res.json({ ok: true });
-});
+}));
+
+// payment attempts (created + paid), newest first — useful to check a student's payment
+router.get('/orders', wrap(async (req, res) =>
+  res.json((await Order.find().sort({ createdAt: -1, _id: -1 }).limit(500).lean()).map(clean))));
 
 module.exports = router;

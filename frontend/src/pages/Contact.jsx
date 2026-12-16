@@ -5,7 +5,8 @@ import { usePageMeta } from '../lib/hooks';
 import { useSite } from '../context/SiteContext';
 import { PhoneLink, WaLink } from '../components/Layout';
 import { PageHero } from '../components/Sections';
-import { Mail, Phone, Pin, WaBubble } from '../components/Icons';
+import { Facebook, Mail, Phone, Pin, WaBubble, YouTube } from '../components/Icons';
+import { ADDRESS, MAP_EMBED, SOCIAL } from '../lib/social';
 
 const INTERESTS = ['Belgian Malinois', 'Dutch Shepherd', 'German Shepherd', 'Working Labrador', 'Dog Training', 'Working-Dog Training',
   'Trainer / Handler Education', 'Online Courses', 'Farm-Security Dog'];
@@ -50,8 +51,10 @@ export default function Contact() {
             <div className="contact-list">
               <WaLink className="contact-item"><span className="ic" style={{ background: '#25D366', color: '#fff' }}><WaBubble /></span><span><small>WhatsApp</small><b>Chat with us instantly</b></span></WaLink>
               <PhoneLink className="contact-item"><span className="ic"><Phone /></span><span><small>Phone</small><b>{config.phone}</b></span></PhoneLink>
-              <div className="contact-item"><span className="ic"><Pin /></span><span><small>Location</small><b>Meerut, Uttar Pradesh, India</b></span></div>
+              <a className="contact-item" href={SOCIAL.map} target="_blank" rel="noopener"><span className="ic"><Pin /></span><span><small>Location · Open in Google Maps</small><b>Dabathwa, Meerut, Uttar Pradesh 250341</b></span></a>
               {mailUrl && <a className="contact-item" href={mailUrl}><span className="ic"><Mail /></span><span><small>Email</small><b>{config.email}</b></span></a>}
+              <a className="contact-item" href={SOCIAL.facebook} target="_blank" rel="noopener"><span className="ic" style={{ background: '#1877F2', color: '#fff' }}><Facebook /></span><span><small>Facebook</small><b>Follow us on Facebook</b></span></a>
+              <a className="contact-item" href={SOCIAL.youtube} target="_blank" rel="noopener"><span className="ic" style={{ background: '#FF0000', color: '#fff' }}><YouTube /></span><span><small>YouTube</small><b>@zedplus_arun</b></span></a>
             </div>
           </div>
 
@@ -75,6 +78,18 @@ export default function Contact() {
               <div className="full"><button className="btn btn-red btn-block" type="submit" disabled={busy}>Submit Enquiry</button></div>
             </form>
           </div>
+        </div>
+      </section>
+
+      <section className="section" style={{ paddingTop: 0 }}>
+        <div className="container reveal">
+          <div className="eyebrow">Visit Us</div>
+          <h2>Find <span className="red">Zed Plus KENNEL</span></h2>
+          <p className="muted">{ADDRESS}</p>
+          <div className="map-embed">
+            <iframe title="Zed Plus KENNEL on Google Maps" src={MAP_EMBED} loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen />
+          </div>
+          <a className="btn btn-red" href={SOCIAL.map} target="_blank" rel="noopener" style={{ marginTop: 18 }}>Get Directions</a>
         </div>
       </section>
     </>

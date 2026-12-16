@@ -1,5 +1,7 @@
 # Zed Plus KENNEL — React + Node.js
 
+Live site: **https://www.zedpluskennel.com**
+
 Public website (Home, About, Our Breeding, Dog Training, Courses, Clients, Contact), paid video courses
 (all videos locked until the course is bought; admin can mark free preview lessons), student accounts, Razorpay payments and an admin panel.
 
@@ -9,14 +11,14 @@ zplus/
 │   ├── server.js         entry point
 │   ├── src/
 │   │   ├── config.js     reads .env
-│   │   ├── db.js         JSON-file database (data/db.json)
+│   │   ├── db.js         MongoDB connection, first-run import, image storage (GridFS)
+│   │   ├── models.js     MongoDB schemas (users, courses, orders, purchases, …)
 │   │   ├── utils.js      passwords, settings, course/client serializers
 │   │   ├── middleware.js auth guards + image upload (multer)
 │   │   ├── app.js        express app (also serves frontend/dist in production)
 │   │   └── routes/       public.js · auth.js · checkout.js · admin.js
-│   ├── data/seed.js      starter courses + clients (used on first run)
-│   ├── scripts/set-admin.js
-│   ├── uploads/          uploaded thumbnails / client photos
+│   ├── data/seed.js      starter courses + clients (used on first run of an empty database)
+│   ├── scripts/          set-admin.js (admin login) · migrate.js (old db.json → MongoDB)
 │   └── .env              settings (copy from .env.example)
 ├── frontend/         React (Vite + React Router)
 │   ├── public/img/       all photos + logo
@@ -34,7 +36,8 @@ zplus/
 
 ## Run in development
 
-Requires Node.js 20.12 or newer.
+Requires Node.js 20.19 or newer and a MongoDB database (e.g. a free MongoDB Atlas cluster).
+Put its connection string in `backend/.env` as `MONGODB_URI=…`.
 
 ```bash
 npm run install:all     # installs backend + frontend packages (first time only)
@@ -42,28 +45,31 @@ npm run dev             # starts both
 ```
 
 - Website: http://localhost:5173
-- Admin panel: http://localhost:5173/admin/login (login = `ADMIN_EMAIL` + password set with `npm run set-admin`)
+- Admin panel: http://localhost:5173/admin/login (login set with `npm run set-admin`, stored in MongoDB)
 - API: http://localhost:5000/api/… (the React dev server forwards `/api` and `/uploads` to it)
 
 Or run them separately: `cd backend && npm run dev` and `cd frontend && npm run dev`.
 
-## Run in production (one server)
+## Live setup
 
-```bash
-npm run build           # builds React into frontend/dist
-npm start               # backend serves the API + the built React site on PORT (default 5000)
-```
+| Part | Where | Settings |
+|---|---|---|
+| Frontend | **Vercel** — https://www.zedpluskennel.com | Uses `vercel.json`: builds `frontend`, and forwards `/api`, `/uploads`, `/sitemap.xml`, `/robots.txt` to the Render backend (so login cookies and images work on the same domain) |
+| Backend | **Render** — https://zedplus-backend.onrender.com | Root Directory `backend` · Build `npm install` · Start `npm start` · Health check `/api/health` |
+| Database | **MongoDB Atlas** | Network Access must allow `0.0.0.0/0` (Render has no fixed IP) |
 
-Set `NODE_ENV=production` in `backend/.env` on the live HTTPS server (secure cookies + proxy support).
-If the React site is hosted on a different domain than the API, set `CORS_ORIGINS=https://your-site.com`
-in `backend/.env` and build the frontend with `VITE_API_URL=https://your-api.com`.
+Render environment variables: `MONGODB_URI`, `NODE_ENV=production`, `SESSION_SECRET`, `NODE_VERSION=22`.
+If the Render address is different, change it in `vercel.json` (and `frontend/vercel.json`).
 
 ## Settings (`backend/.env`)
 
 | Key | What it is |
 |---|---|
 | `PORT` | API port (default 5000) |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH` | Admin login — set with `npm run set-admin` |
+| `SITE_URL` | Public website address, used in `/sitemap.xml` and `/robots.txt` (default `https://www.zedpluskennel.com`) |
+| `MONGODB_URI` | **Required.** MongoDB connection string (Atlas → Connect → Drivers) |
+| `MONGODB_DB` | Optional database name (default: name in the URI, else `zedplus`) |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH` | Used once to create the admin in an empty database. Change the login with `npm run set-admin` (saved in MongoDB) |
 | `SESSION_SECRET` | Random secret for login cookies |
 | `WHATSAPP_NUMBER`, `CONTACT_PHONE`, `CONTACT_EMAIL` | Shown on the site (can also be changed in Admin → Settings) |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | Razorpay keys (can also be added in Admin → Settings). Empty = demo mode |
@@ -78,4 +84,22 @@ in `backend/.env` and build the frontend with `VITE_API_URL=https://your-api.com
 
 ## Data
 
-All data is stored in `backend/data/db.json`; uploads in `backend/uploads/`. **Back up both.**
+Everything is stored in MongoDB (database from `MONGODB_URI`):
+
+| Collection | What |
+|---|---|
+| `users` | student accounts (email/password hash or Google id) |
+| `admins` | the admin login (password hash) |
+| `sessions` | login sessions (students + admin), auto-deleted after 30 days |
+| `loginattempts` | wrong-password counters (auto-deleted) |
+| `courses` | courses with their lessons |
+| `orders` | every payment attempt (Razorpay or demo), `created` → `paid` |
+| `purchases` | who owns which course — this is what unlocks the videos |
+| `enquiries` | contact-form messages |
+| `clients` | clients / testimonials |
+| `settings` | Admin → Settings (Razorpay keys, Google client id, contact details) |
+| `uploads.files`, `uploads.chunks` | uploaded images (GridFS), served at `/uploads/<name>` |
+
+The first time the server starts with an empty database it copies in the old `backend/data/db.json` and
+`backend/uploads/` (or the starter data from `data/seed.js`). `npm run migrate` does the same by hand and never
+overwrites records already in MongoDB. Back up the database with Atlas backups or `mongodump`.

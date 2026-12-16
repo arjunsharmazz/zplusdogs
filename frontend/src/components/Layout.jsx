@@ -4,7 +4,8 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useSite } from '../context/SiteContext';
 import { useRevealObserver, useScrollRestore } from '../lib/hooks';
 import { toggleTheme } from '../lib/utils';
-import { Close, Instagram, Menu, Moon, Sun, WhatsApp, YouTube } from './Icons';
+import { Close, Facebook, Instagram, Menu, Moon, Pin, Sun, WhatsApp, YouTube } from './Icons';
+import { SOCIAL } from '../lib/social';
 
 const LOGO = '/img/logo.png';
 const NAV = [['/', 'Home'], ['/about', 'About'], ['/breeding', 'Our Breeding'], ['/training', 'Dog Training'],
@@ -92,8 +93,11 @@ function Footer() {
           <div className="footer-tag">We believe in generations' development — not genetics alone.</div>
           <p style={{ fontSize: '.9rem' }}>Purposeful breeding, practical dog training and handler education since 2014. Meerut, Uttar Pradesh, India.</p>
           <div className="socials">
-            <a href="https://www.youtube.com/@zedplus_arun" target="_blank" rel="noopener" aria-label="YouTube"><YouTube /></a>
-            <a href="https://www.instagram.com/zed_plus_kennel/" target="_blank" rel="noopener" aria-label="Instagram"><Instagram /></a>
+            <a href={SOCIAL.facebook} target="_blank" rel="noopener" aria-label="Facebook"><Facebook /></a>
+            <a href={SOCIAL.youtube} target="_blank" rel="noopener" aria-label="YouTube"><YouTube /></a>
+            <a href={SOCIAL.instagram} target="_blank" rel="noopener" aria-label="Instagram"><Instagram /></a>
+            <a href={SOCIAL.whatsapp} target="_blank" rel="noopener" aria-label="WhatsApp"><WhatsApp /></a>
+            <a href={SOCIAL.map} target="_blank" rel="noopener" aria-label="Google Maps location"><Pin /></a>
           </div>
         </div>
         <div><h4>Explore</h4><ul>{NAV.map(([to, label]) => <li key={to}><Link to={to}>{label}</Link></li>)}</ul></div>
@@ -108,6 +112,7 @@ function Footer() {
           <li><PhoneLink /></li>
           {mailUrl && <li><a href={mailUrl}>{config.email}</a></li>}
           <li><WaLink>Chat on WhatsApp</WaLink></li>
+          <li><a href={SOCIAL.map} target="_blank" rel="noopener">Dabathwa, Meerut (Map)</a></li>
           <li><Link to="/contact" className="btn btn-red btn-sm" style={{ marginTop: 8 }}>Send Enquiry</Link></li>
         </ul></div>
       </div>
