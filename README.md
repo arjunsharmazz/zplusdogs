@@ -55,7 +55,7 @@ Or run them separately: `cd backend && npm run dev` and `cd frontend && npm run 
 | Part | Where | Settings |
 |---|---|---|
 | Frontend | **Vercel** — https://www.zedpluskennel.com | Uses `vercel.json`: builds `frontend`, and forwards `/api`, `/uploads`, `/sitemap.xml`, `/robots.txt` to the Render backend (so login cookies and images work on the same domain) |
-| Backend | **Render** — https://zedplus-backend.onrender.com | Root Directory `backend` · Build `npm install` · Start `npm start` · Health check `/api/health` |
+| Backend | **Render** — https://zplusdogs.onrender.com | Root Directory `backend` · Build `npm install` · Start `npm start` · Health check `/api/health` |
 | Database | **MongoDB Atlas** | Network Access must allow `0.0.0.0/0` (Render has no fixed IP) |
 
 Render environment variables: `MONGODB_URI`, `NODE_ENV=production`, `SESSION_SECRET`, `NODE_VERSION=22`.
