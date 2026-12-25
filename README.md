@@ -58,7 +58,7 @@ Or run them separately: `cd backend && npm run dev` and `cd frontend && npm run 
 | Backend | **Render** — https://zplusdogs.onrender.com | Root Directory `backend` · Build `npm install` · Start `npm start` · Health check `/api/health` |
 | Database | **MongoDB Atlas** | Network Access must allow `0.0.0.0/0` (Render has no fixed IP) |
 
-Render environment variables: `MONGODB_URI`, `NODE_ENV=production`, `SESSION_SECRET`, `NODE_VERSION=22`.
+Render environment variables: `MONGODB_URI`, `NODE_ENV=production`, `SESSION_SECRET`, `NODE_VERSION=22`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`.
 If the Render address is different, change it in `vercel.json` (and `frontend/vercel.json`).
 
 ## Settings (`backend/.env`)
@@ -72,7 +72,7 @@ If the Render address is different, change it in `vercel.json` (and `frontend/ve
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH` | Used once to create the admin in an empty database. Change the login with `npm run set-admin` (saved in MongoDB) |
 | `SESSION_SECRET` | Random secret for login cookies |
 | `WHATSAPP_NUMBER`, `CONTACT_PHONE`, `CONTACT_EMAIL` | Shown on the site (can also be changed in Admin → Settings) |
-| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | Razorpay keys (can also be added in Admin → Settings). Empty = demo mode |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | Razorpay keys (can also be added in Admin → Settings). Empty = demo mode locally; with `NODE_ENV=production` paid checkout is disabled until keys are added |
 | `RAZORPAY_WEBHOOK_SECRET` | Optional backup unlock. Razorpay → Webhooks → URL `https://YOUR-SITE/api/checkout/webhook`, events `payment.captured`, `order.paid` |
 | `GOOGLE_CLIENT_ID` | Google login (can also be added in Admin → Settings). Google Cloud Console → Credentials → OAuth client ID (Web application); add your site URL (and `http://localhost:5173` for local) under *Authorised JavaScript origins*. Empty = Google button hidden |
 

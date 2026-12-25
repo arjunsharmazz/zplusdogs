@@ -3,6 +3,7 @@ const crypto = require('crypto');
 const router = require('express').Router();
 const { User, Course, Order, Purchase } = require('../models');
 const { requireUser } = require('../middleware');
+const { PROD } = require('../config');
 const {
   uid, wrap, safeEqual, getSettings, rzpKey, rzpSecret, rzpWebhookSecret, paymentsLive, hasAccess, ownedCourseIds,
 } = require('../utils');
@@ -38,10 +39,15 @@ router.post('/checkout/course/:courseId', requireUser, wrap(async (req, res) => 
 
   const s = await getSettings();
   if (!paymentsLive(s)) {
+    // never give paid courses away on the live site just because the keys are missing
+    if (PROD) return res.status(503).json({ error: 'Online payment is not available right now. Please contact us.' });
     const demoToken = uid();
     await Order.create({ id: demoToken, userId: user.id, courseId: course.id, amount: course.price, status: 'created', demo: true });
     return res.json({ demo: true, orderId: demoToken, amount: course.price, title: course.title });
   }
+
+  const amount = Math.round(Number(course.price) * 100); // paise
+  if (!(amount >= 100)) return res.status(400).json({ error: 'Course price must be at least ₹1.' }); // Razorpay minimum
 
   try {
     const key = rzpKey(s), secret = rzpSecret(s);
@@ -49,11 +55,12 @@ router.post('/checkout/course/:courseId', requireUser, wrap(async (req, res) => 
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Basic ' + Buffer.from(key + ':' + secret).toString('base64') },
       body: JSON.stringify({
-        amount: Math.round(Number(course.price) * 100), currency: 'INR', receipt: 'zp_' + uid(),
+        amount, currency: 'INR', receipt: 'zp_' + uid(),
         notes: { courseId: course.id, userId: user.id },
       }),
     });
-    const order = await r.json();
+    const order = await r.json().catch(() => ({}));
+    if (r.status === 401) throw new Error('Razorpay rejected the API keys. Check Key ID / Key Secret.');
     if (!r.ok) throw new Error(order?.error?.description || 'Razorpay error');
     await Order.create({ id: order.id, userId: user.id, courseId: course.id, amount: course.price, status: 'created' });
     res.json({
@@ -70,19 +77,21 @@ router.post('/checkout/course/:courseId', requireUser, wrap(async (req, res) => 
 router.post('/checkout/verify', requireUser, wrap(async (req, res) => {
   const b = req.body || {};
   const orderId = String(b.razorpay_order_id || ''), paymentId = String(b.razorpay_payment_id || '');
+  const signature = String(b.razorpay_signature || '');
+  if (!orderId || !paymentId || !signature) return res.status(400).json({ error: 'Payment details are missing.' });
   const s = await getSettings();
   const order = await Order.findOne({ id: orderId, userId: req.session.userId, demo: { $ne: true } }).lean();
   if (!order || !paymentsLive(s)) return res.status(400).json({ error: 'Unknown order' });
   const expected = crypto.createHmac('sha256', rzpSecret(s)).update(orderId + '|' + paymentId).digest('hex');
-  if (!safeEqual(expected, String(b.razorpay_signature || ''))) return res.status(400).json({ error: 'Payment verification failed.' });
+  if (!safeEqual(expected, signature)) return res.status(400).json({ error: 'Payment verification failed.' });
   await markPaid({ id: order.id }, paymentId);
   await grantAccess(order.userId, order.courseId, order.amount, { orderId: order.id, paymentId, method: 'razorpay' });
   res.json({ ok: true });
 }));
 
-// Demo mode only: simulates a successful payment when no Razorpay keys are configured.
+// Demo mode only: simulates a successful payment when no Razorpay keys are configured (never on the live server).
 router.post('/checkout/demo-complete', requireUser, wrap(async (req, res) => {
-  if (paymentsLive(await getSettings())) return res.status(403).json({ error: 'Demo payments are disabled.' });
+  if (PROD || paymentsLive(await getSettings())) return res.status(403).json({ error: 'Demo payments are disabled.' });
   const order = await Order.findOne({ id: String(req.body?.orderId || ''), userId: req.session.userId, demo: true }).lean();
   if (!order) return res.status(400).json({ error: 'Unknown order' });
   await markPaid({ id: order.id });

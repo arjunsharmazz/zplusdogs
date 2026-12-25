@@ -87,16 +87,23 @@ export default function Course() {
       if (r.owned) return unlocked();
       if (r.demo) { setDemoOrder(r); return; }
       await loadRazorpay();
+      let failed = ''; // last failed attempt; Razorpay lets the student retry inside its own window
       const rzp = new window.Razorpay({
         key: r.keyId, order_id: r.orderId, amount: r.amount, currency: r.currency,
         name: 'Zed Plus KENNEL', description: r.title, image: window.location.origin + '/img/logo.svg', prefill: r.prefill,
         theme: { color: '#E10A0F' },
         handler: async resp => {
-          try { await api('/api/checkout/verify', { method: 'POST', body: resp }); unlocked(); }
-          catch (e) { alert(e.message); setBuying(false); }
+          try { await api('/api/checkout/verify', { method: 'POST', body: resp }); }
+          catch (e) {
+            alert(`${e.message}\n\nIf money was deducted, please contact us with this Payment ID: ${resp.razorpay_payment_id}`);
+            setBuying(false);
+            return;
+          }
+          unlocked().catch(() => window.location.reload());
         },
-        modal: { ondismiss: () => setBuying(false) },
+        modal: { ondismiss: () => { setBuying(false); if (failed) alert('Payment failed: ' + failed); } },
       });
+      rzp.on('payment.failed', r => { failed = r.error?.description || 'Please try again.'; });
       rzp.open();
     } catch (e) { alert(e.message); setBuying(false); }
   }
