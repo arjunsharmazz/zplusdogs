@@ -2,9 +2,10 @@
 const router = require('express').Router();
 const { Admin, User, Course, Order, Purchase, Enquiry, Client, Setting } = require('../models');
 const { requireAdmin, upload, saveUpload } = require('../middleware');
+const { sendTest } = require('../mailer');
 const {
   uid, wrap, slugify, checkPassword, safeEqual, parseList, isTrue, clean, getSettings,
-  rzpKey, rzpSecret, rzpWebhookSecret, googleClientId, paymentsLive, paymentMode, contactSettings, sortClients,
+  rzpKey, rzpSecret, rzpWebhookSecret, googleClientId, brevoKey, brevoSender, paymentsLive, paymentMode, contactSettings, sortClients,
 } = require('../utils');
 
 // ---------- login ----------
@@ -150,11 +151,12 @@ router.delete('/clients/:id', wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
-// ---------- settings (the Razorpay secret is never sent back) ----------
+// ---------- settings (the Razorpay secret and Brevo key are never sent back) ----------
 router.get('/settings', wrap(async (req, res) => {
   const s = await getSettings();
   res.json({
     razorpayKeyId: rzpKey(s), razorpaySecretSet: Boolean(rzpSecret(s)), razorpayWebhookSecretSet: Boolean(rzpWebhookSecret(s)),
+    brevoKeySet: Boolean(brevoKey(s)), brevoSenderEmail: brevoSender(s),
     googleClientId: googleClientId(s), ...contactSettings(s), paymentMode: paymentMode(s),
   });
 }));
@@ -177,6 +179,18 @@ router.put('/settings', wrap(async (req, res) => {
       return res.status(400).json({ error: 'Google Client ID should end with .apps.googleusercontent.com' });
     s.googleClientId = g;
   }
+  if (typeof b.brevoApiKey === 'string' && b.brevoApiKey.trim()) {
+    const k = b.brevoApiKey.trim();
+    if (!/^xkeysib-[\w-]+$/.test(k))
+      return res.status(400).json({ error: 'Brevo API key should start with xkeysib- (from the API Keys tab, not SMTP).' });
+    s.brevoApiKey = k;
+  }
+  if (b.clearBrevo === true) s.brevoApiKey = '';
+  if (typeof b.brevoSenderEmail === 'string') {
+    const e = b.brevoSenderEmail.trim();
+    if (e && !/^\S+@\S+\.\S+$/.test(e)) return res.status(400).json({ error: 'Enter a valid Brevo sender email.' });
+    s.brevoSenderEmail = e;
+  }
   if (typeof b.whatsapp === 'string') s.whatsapp = b.whatsapp.replace(/\D/g, '').slice(0, 15);
   if (typeof b.phone === 'string') s.phone = b.phone.trim().slice(0, 30);
   if (typeof b.email === 'string') {
@@ -186,6 +200,16 @@ router.put('/settings', wrap(async (req, res) => {
   }
   await Setting.updateOne({ _id: 'site' }, { $set: s }, { upsert: true });
   res.json({ ok: true, paymentsLive: paymentsLive(await getSettings()) });
+}));
+
+// send a test email with the saved Brevo settings; the admin sees Brevo's own error message
+router.post('/settings/test-email', wrap(async (req, res) => {
+  const to = String(req.body?.to || '').trim();
+  if (!/^\S+@\S+\.\S+$/.test(to)) return res.status(400).json({ error: 'Enter a valid email.' });
+  const s = await getSettings();
+  if (!brevoKey(s)) return res.status(400).json({ error: 'Save your Brevo API key first.' });
+  try { await sendTest(s, to); } catch (e) { return res.status(502).json({ error: 'Brevo: ' + e.message }); }
+  res.json({ ok: true });
 }));
 
 // ---------- sales / students / enquiries / orders ----------

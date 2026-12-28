@@ -2,7 +2,7 @@
 const router = require('express').Router();
 const { Course, Client, Enquiry } = require('../models');
 const {
-  uid, wrap, getSettings, paymentsLive, googleClientId, contactSettings,
+  uid, wrap, getSettings, paymentsLive, googleClientId, brevoKey, contactSettings,
   ownedCourseIds, publicCourse, publicClient, sortClients,
 } = require('../utils');
 
@@ -10,7 +10,10 @@ const NEWEST_FIRST = { createdAt: -1, _id: 1 };
 
 router.get('/config', wrap(async (req, res) => {
   const s = await getSettings();
-  res.json({ ...contactSettings(s), paymentsLive: paymentsLive(s), googleClientId: googleClientId(s) });
+  res.json({
+    ...contactSettings(s), paymentsLive: paymentsLive(s), googleClientId: googleClientId(s),
+    passwordReset: Boolean(brevoKey(s)), // shows "Forgot password?" on the login page
+  });
 }));
 
 router.get('/courses', wrap(async (req, res) => {

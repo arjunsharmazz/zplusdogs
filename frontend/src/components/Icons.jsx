@@ -10,6 +10,8 @@ export const WhatsApp = p => svg(p, <path d="M17.5 14.4c-.3-.1-1.8-.9-2-1-.3-.1-
 export const WaBubble = p => svg(p, <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2z" />, { fill: 'currentColor' });
 export const Play = p => svg(p, <path d="M7 4.5v15l13-7.5z" />, { fill: 'currentColor' });
 export const Lock = p => svg(p, <><rect x="4.5" y="10.5" width="15" height="10" rx="2" /><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" /></>, { ...S, strokeLinecap: 'round' });
+export const Eye = p => svg(p, <><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></>, { ...S, strokeLinejoin: 'round' });
+export const EyeOff = p => svg(p, <><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /><path d="M4 4l16 16" /></>, { ...S, strokeLinecap: 'round', strokeLinejoin: 'round' });
 export const Check = p => svg(p, <path d="M5 12l5 5 9-10" />, { ...S, strokeWidth: 2.5, strokeLinecap: 'round', strokeLinejoin: 'round' });
 export const Video = p => svg(p, <><rect x="3" y="5" width="13" height="14" rx="2" /><path d="m16 10 5-3v10l-5-3" /></>, { ...S, strokeLinecap: 'round' });
 export const Users = p => svg(p, <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6" /></>, { ...S, strokeLinecap: 'round' });

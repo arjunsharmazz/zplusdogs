@@ -61,6 +61,7 @@ export function Privacy() {
       <p>Information is shared only as needed to run the website, or where the law requires it. These services handle information under their own privacy policies:</p>
       <ul>
         <li><b>Razorpay</b> for payments; it receives your name, email, phone number and order details</li>
+        <li><b>Brevo</b> to send password reset emails; it receives your email address</li>
         <li><b>Google</b> for sign-in, fonts, maps and YouTube videos</li>
         <li><b>Vimeo</b>, where a lesson video is hosted there</li>
         <li><b>WhatsApp</b>, if you choose to message us there</li>

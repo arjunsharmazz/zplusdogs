@@ -1,6 +1,7 @@
 // Shared helpers: ids, passwords, settings, access checks, course/client serializers
 const crypto = require('crypto');
 const { Setting, Purchase, LoginAttempt } = require('./models');
+const { SITE_URL } = require('./config');
 
 const uid = () => crypto.randomBytes(8).toString('hex');
 const slugify = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 70) || uid();
@@ -34,6 +35,10 @@ const rzpKey = s => setting(s, 'razorpayKeyId', 'RAZORPAY_KEY_ID');
 const rzpSecret = s => setting(s, 'razorpayKeySecret', 'RAZORPAY_KEY_SECRET');
 const rzpWebhookSecret = s => setting(s, 'razorpayWebhookSecret', 'RAZORPAY_WEBHOOK_SECRET');
 const googleClientId = s => setting(s, 'googleClientId', 'GOOGLE_CLIENT_ID');
+const brevoKey = s => setting(s, 'brevoApiKey', 'BREVO_API_KEY').trim();
+// sender address for emails; default: no-reply@<website domain>
+const brevoSender = s => setting(s, 'brevoSenderEmail', 'BREVO_SENDER_EMAIL').trim()
+  || 'no-reply@' + new URL(SITE_URL).hostname.replace(/^www\./, '');
 const paymentsLive = s => Boolean(rzpKey(s) && rzpSecret(s));
 const paymentMode = s => (!paymentsLive(s) ? 'demo' : rzpKey(s).startsWith('rzp_live') ? 'live' : 'test');
 const contactSettings = s => ({
@@ -109,6 +114,6 @@ const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch
 
 module.exports = {
   uid, slugify, nowIso, hashPassword, checkPassword, safeEqual, parseList, isTrue,
-  getSettings, rzpKey, rzpSecret, rzpWebhookSecret, googleClientId, paymentsLive, paymentMode, contactSettings, rateLimiter,
+  getSettings, rzpKey, rzpSecret, rzpWebhookSecret, googleClientId, brevoKey, brevoSender, paymentsLive, paymentMode, contactSettings, rateLimiter,
   ownedCourseIds, hasAccess, publicCourse, publicClient, sortClients, clean, wrap,
 };

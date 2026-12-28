@@ -111,6 +111,8 @@ const Setting = model('Setting', new Schema({
   razorpayKeySecret: String,
   razorpayWebhookSecret: String,
   googleClientId: String,
+  brevoApiKey: String,
+  brevoSenderEmail: String,
   whatsapp: String,
   phone: String,
   email: String,
@@ -125,4 +127,13 @@ const LoginAttempt = model('LoginAttempt', new Schema({
   expireAt: { type: Date, required: true, expires: 0 },
 }, { versionKey: false, collection: 'loginattempts' }));
 
-module.exports = { User, Admin, Course, Order, Purchase, Enquiry, Client, Setting, LoginAttempt };
+// Forgot password: one active code per email (only its hash is stored). Mongo deletes it automatically at expireAt.
+const PasswordReset = model('PasswordReset', new Schema({
+  email: { type: String, required: true, unique: true },
+  salt: { type: String, required: true },
+  hash: { type: String, required: true },
+  tries: { type: Number, default: 0 },
+  expireAt: { type: Date, required: true, expires: 0 },
+}, { versionKey: false, collection: 'passwordresets' }));
+
+module.exports = { User, Admin, Course, Order, Purchase, Enquiry, Client, Setting, LoginAttempt, PasswordReset };

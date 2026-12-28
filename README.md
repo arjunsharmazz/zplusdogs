@@ -75,6 +75,8 @@ If the Render address is different, change it in `vercel.json` (and `frontend/ve
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | Razorpay keys (can also be added in Admin → Settings). Empty = demo mode locally; with `NODE_ENV=production` paid checkout is disabled until keys are added |
 | `RAZORPAY_WEBHOOK_SECRET` | Optional backup unlock. Razorpay → Webhooks → URL `https://YOUR-SITE/api/checkout/webhook`, events `payment.captured`, `order.paid` |
 | `GOOGLE_CLIENT_ID` | Google login (can also be added in Admin → Settings). Google Cloud Console → Credentials → OAuth client ID (Web application); add your site URL (and `http://localhost:5173` for local) under *Authorised JavaScript origins*. Empty = Google button hidden |
+| `BREVO_API_KEY` | Forgot-password emails (can also be added in Admin → Settings). Brevo → SMTP & API → API Keys, permission *Transactional email: All*. Empty = "Forgot password?" hidden |
+| `BREVO_SENDER_EMAIL` | Sender address (default `no-reply@` + website domain); its domain must be verified in Brevo |
 
 ## How course access works
 
@@ -92,12 +94,13 @@ Everything is stored in MongoDB (database from `MONGODB_URI`):
 | `admins` | the admin login (password hash) |
 | `sessions` | login sessions (students + admin), auto-deleted after 30 days |
 | `loginattempts` | wrong-password counters (auto-deleted) |
+| `passwordresets` | forgot-password codes (hashed, auto-deleted after 10 minutes) |
 | `courses` | courses with their lessons |
 | `orders` | every payment attempt (Razorpay or demo), `created` → `paid` |
 | `purchases` | who owns which course — this is what unlocks the videos |
 | `enquiries` | contact-form messages |
 | `clients` | clients / testimonials |
-| `settings` | Admin → Settings (Razorpay keys, Google client id, contact details) |
+| `settings` | Admin → Settings (Razorpay keys, Google client id, Brevo key, contact details) |
 | `uploads.files`, `uploads.chunks` | uploaded images (GridFS), served at `/uploads/<name>` |
 
 The first time the server starts with an empty database it copies in the old `backend/data/db.json` and

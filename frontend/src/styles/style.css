@@ -544,3 +544,14 @@ p { margin: 0 0 1em; }
 .legal h3 { margin-top: 1.6em; }
 .legal ul { list-style: disc; padding-left: 1.3em; margin: 0 0 1em; }
 .legal li { margin-bottom: .45em; }
+
+/* ---------- login: show/hide password, forgot password ---------- */
+.pw-wrap { position: relative; }
+.pw-wrap input { padding-right: 48px; }
+.pw-wrap input::-ms-reveal { display: none; }
+.pw-wrap button { position: absolute; right: 4px; top: 0; bottom: 0; width: 42px; display: grid; place-items: center; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.pw-wrap button:hover { color: var(--text); }
+.pw-wrap svg { width: 20px; height: 20px; }
+.text-btn { border: 0; padding: 4px 0; background: none; color: var(--red); font: inherit; font-size: .88rem; font-weight: 600; cursor: pointer; }
+.text-btn:disabled { color: var(--muted); cursor: default; }
+.auth-links { display: flex; justify-content: space-between; gap: 12px; margin-top: 16px; }

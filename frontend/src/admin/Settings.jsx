@@ -1,4 +1,4 @@
-// Admin: Razorpay keys + contact details
+// Admin: Razorpay keys, Google login, Brevo email + contact details
 import { useState } from 'react';
 import { useAdmin, useAdminData, ViewState } from './AdminContext';
 import { useSite } from '../context/SiteContext';
@@ -12,7 +12,7 @@ const MODE_TEXT = {
 function SettingsForm({ s, reload }) {
   const { adminApi, toast, refreshPayMode } = useAdmin();
   const { refreshConfig } = useSite();
-  const [form, setForm] = useState({ razorpayKeyId: s.razorpayKeyId || '', razorpayKeySecret: '', razorpayWebhookSecret: '', googleClientId: s.googleClientId || '', whatsapp: s.whatsapp || '', phone: s.phone || '', email: s.email || '' });
+  const [form, setForm] = useState({ razorpayKeyId: s.razorpayKeyId || '', razorpayKeySecret: '', razorpayWebhookSecret: '', googleClientId: s.googleClientId || '', brevoApiKey: '', brevoSenderEmail: s.brevoSenderEmail || '', whatsapp: s.whatsapp || '', phone: s.phone || '', email: s.email || '' });
   const [saving, setSaving] = useState(false);
   const set = k => e => setForm(f => ({ ...f, [k]: e.target.value }));
 
@@ -23,8 +23,19 @@ function SettingsForm({ s, reload }) {
       await refreshPayMode();
       refreshConfig();
       toast(okMsg);
-      setForm(f => ({ ...f, razorpayKeySecret: '', razorpayWebhookSecret: '' }));
+      setForm(f => ({ ...f, razorpayKeySecret: '', razorpayWebhookSecret: '', brevoApiKey: '' }));
       reload();
+    } catch (err) { toast(err.message, true); }
+    setSaving(false);
+  }
+
+  async function testEmail() {
+    const to = prompt('Send a test email to:');
+    if (!to) return;
+    setSaving(true);
+    try {
+      await adminApi('/api/admin/settings/test-email', { method: 'POST', body: { to } });
+      toast('Brevo accepted the email. Check the inbox and spam folder.');
     } catch (err) { toast(err.message, true); }
     setSaving(false);
   }
@@ -59,6 +70,24 @@ function SettingsForm({ s, reload }) {
           <div className="field full"><label>Google OAuth Client ID {s.googleClientId ? <span className="status on">On</span> : <span className="status off">Off</span>}</label>
             <input value={form.googleClientId} onChange={set('googleClientId')} placeholder="xxxxxxxx.apps.googleusercontent.com" autoComplete="off" /></div>
           <p className="hint" style={{ margin: '10px 0 0' }}>Google Cloud Console → APIs &amp; Services → Credentials → <b>Create OAuth client ID</b> (Web application). Add <code>{window.location.origin}</code> under <b>Authorised JavaScript origins</b>. Leave empty to hide the Google button.</p>
+        </div>
+        <div className="panel">
+          <h2>Forgot Password Email (Brevo)</h2>
+          <div className="form-grid">
+            <div className="field full">
+              <label>Brevo API Key {s.brevoKeySet ? <span className="status on">Saved</span> : <span className="status off">Not set</span>}</label>
+              <input type="password" value={form.brevoApiKey} onChange={set('brevoApiKey')} autoComplete="new-password"
+                placeholder={s.brevoKeySet ? 'Leave empty to keep the saved key' : 'xkeysib-...'} />
+            </div>
+            <div className="field full"><label>Sender email</label><input type="email" value={form.brevoSenderEmail} onChange={set('brevoSenderEmail')} autoComplete="off" /></div>
+          </div>
+          <p className="hint" style={{ margin: '10px 0 0' }}>Brevo → Settings → <b>SMTP &amp; API → API Keys</b> (permission: Transactional email → All). The sender&apos;s domain must be verified in Brevo under <b>Senders &amp; Domains</b>. Without a key, &quot;Forgot password?&quot; is hidden on the login page.</p>
+          <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
+            <button type="button" className="mini" disabled={saving || !s.brevoKeySet} onClick={testEmail}>Send test email</button>
+            <button type="button" className="mini danger" disabled={saving} onClick={() => {
+              if (confirm('Remove the Brevo key saved here? (A key in the server environment, if any, will still apply.)')) save({ clearBrevo: true }, 'Key removed');
+            }}>Remove saved key</button>
+          </div>
         </div>
         <div className="panel">
           <h2>Contact Details</h2>
