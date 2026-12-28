@@ -18,6 +18,7 @@ const AdminLayout = lazy(() => import('./admin/AdminLayout'));
 const AdminLogin = lazy(() => import('./admin/AdminLogin'));
 const CourseEditor = lazy(() => import('./admin/CourseEditor'));
 const Settings = lazy(() => import('./admin/Settings'));
+const PaymentsView = lazy(() => import('./admin/Payments'));
 const ClientsView = lazy(() => import('./admin/ClientViews').then(m => ({ default: m.ClientsView })));
 const ClientEditor = lazy(() => import('./admin/ClientViews').then(m => ({ default: m.ClientEditor })));
 const DashboardView = lazy(() => import('./admin/Views').then(m => ({ default: m.DashboardView })));
@@ -60,6 +61,7 @@ export default function App() {
         <Route path="courses" element={<CoursesView />} />
         <Route path="courses/new" element={<CourseEditor />} />
         <Route path="courses/:id/edit" element={<CourseEditor />} />
+        <Route path="payments" element={<PaymentsView />} />
         <Route path="sales" element={<SalesView />} />
         <Route path="students" element={<StudentsView />} />
         <Route path="enquiries" element={<EnquiriesView />} />

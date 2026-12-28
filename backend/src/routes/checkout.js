@@ -5,7 +5,7 @@ const { User, Course, Order, Purchase } = require('../models');
 const { requireUser } = require('../middleware');
 const { PROD } = require('../config');
 const {
-  uid, wrap, safeEqual, getSettings, rzpKey, rzpSecret, rzpWebhookSecret, paymentsLive, hasAccess, ownedCourseIds,
+  uid, wrap, safeEqual, getSettings, rzpKey, rzpSecret, rzpWebhookSecret, paymentsLive, paymentMode, hasAccess, ownedCourseIds,
 } = require('../utils');
 
 // give the student the course; the unique (userId, courseId) index makes this safe to call twice
@@ -62,7 +62,7 @@ router.post('/checkout/course/:courseId', requireUser, wrap(async (req, res) => 
     const order = await r.json().catch(() => ({}));
     if (r.status === 401) throw new Error('Razorpay rejected the API keys. Check Key ID / Key Secret.');
     if (!r.ok) throw new Error(order?.error?.description || 'Razorpay error');
-    await Order.create({ id: order.id, userId: user.id, courseId: course.id, amount: course.price, status: 'created' });
+    await Order.create({ id: order.id, userId: user.id, courseId: course.id, amount: course.price, status: 'created', mode: paymentMode(s) });
     res.json({
       keyId: key, orderId: order.id, amount: order.amount, currency: 'INR', title: course.title,
       prefill: { name: user.name, email: user.email, contact: user.phone },

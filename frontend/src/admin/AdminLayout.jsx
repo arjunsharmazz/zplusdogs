@@ -6,17 +6,18 @@ import '../styles/admin.css';
 import { useBodyClass, usePageMeta } from '../lib/hooks';
 import { toggleTheme } from '../lib/utils';
 import { AdminProvider, useAdmin } from './AdminContext';
-import { Dashboard, Gear, Mail, Menu, Moon, PlusCircle, Rupee, Star, Sun, Users, Video } from '../components/Icons';
+import { Card, Dashboard, Gear, Mail, Menu, Moon, PlusCircle, Rupee, Star, Sun, Users, Video } from '../components/Icons';
 
 const NAV = [
   ['/admin', 'Dashboard', Dashboard, true],
   ['/admin/courses', 'Courses', Video, true],
   ['/admin/courses/new', 'Add Course', PlusCircle, true],
+  ['/admin/payments', 'Payments', Card],
   ['/admin/sales', 'Sales', Rupee],
   ['/admin/students', 'Students', Users],
   ['/admin/enquiries', 'Enquiries', Mail],
   ['/admin/clients', 'Clients', Star],
-  ['/admin/settings', 'Settings / Payments', Gear],
+  ['/admin/settings', 'Settings', Gear],
 ];
 
 function title(pathname) {
@@ -25,8 +26,9 @@ function title(pathname) {
   if (pathname === '/admin/courses') return 'Courses';
   if (pathname.startsWith('/admin/clients/')) return 'Client';
   return {
+    '/admin/payments': 'Payments',
     '/admin/sales': 'Sales', '/admin/students': 'Students', '/admin/enquiries': 'Enquiries',
-    '/admin/clients': 'Clients', '/admin/settings': 'Settings & Payments',
+    '/admin/clients': 'Clients', '/admin/settings': 'Settings',
   }[pathname] || 'Dashboard';
 }
 

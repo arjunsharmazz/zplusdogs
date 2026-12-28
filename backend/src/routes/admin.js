@@ -3,6 +3,7 @@ const router = require('express').Router();
 const { Admin, User, Course, Order, Purchase, Enquiry, Client, Setting } = require('../models');
 const { requireAdmin, upload, saveUpload } = require('../middleware');
 const { sendTest } = require('../mailer');
+const { listPayments } = require('../payments');
 const {
   uid, wrap, slugify, checkPassword, safeEqual, parseList, isTrue, clean, getSettings,
   rzpKey, rzpSecret, rzpWebhookSecret, googleClientId, brevoKey, brevoSender, paymentsLive, paymentMode, contactSettings, sortClients,
@@ -241,6 +242,9 @@ router.post('/enquiries/:id/read', wrap(async (req, res) => {
   await Enquiry.updateOne({ id: String(req.params.id) }, { $set: { read: true } });
   res.json({ ok: true });
 }));
+
+// payments page: orders + student details + Razorpay's own record (method, failures, refunds)
+router.get('/payments', wrap(async (req, res) => res.json(await listPayments())));
 
 // payment attempts (created + paid), newest first — useful to check a student's payment
 router.get('/orders', wrap(async (req, res) =>

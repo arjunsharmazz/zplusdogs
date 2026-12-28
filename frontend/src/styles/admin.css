@@ -111,3 +111,15 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: .9rem; }
 .tag-preview { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .adm-side .brand img, .login-logo img { background: #fff; }
 .adm-side .brand img { border-radius: 8px; padding: 3px; }
+/* payments */
+.status.warn { background: #fff4d6; color: #7a5300; }
+.status.bad { background: #fde8e8; color: #9b1c1c; }
+[data-theme="dark"] .status.warn { background: #3a2e10; color: #ffd78a; }
+[data-theme="dark"] .status.bad { background: #3d1616; color: #ffb4b4; }
+.mini.sel { background: var(--red); border-color: var(--red); color: #fff; }
+.pay-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 14px; }
+.pay-tools input[type="search"] { flex: 1 1 260px; min-width: 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; font-size: .9rem; }
+.pay-note { background: #fff4d6; color: #7a5300; border-radius: 12px; padding: 14px 18px; margin-bottom: 22px; font-size: .92rem; }
+[data-theme="dark"] .pay-note { background: #3a2e10; color: #ffd78a; }
+.pay-detail { margin: 0; }
+.pay-detail dd { overflow-wrap: anywhere; }

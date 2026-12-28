@@ -68,6 +68,7 @@ const Order = model('Order', new Schema({
   amount: { type: Number, default: 0 },
   status: { type: String, enum: ['created', 'paid'], default: 'created' },
   demo: { type: Boolean, default: false },
+  mode: { type: String, enum: ['test', 'live'] }, // which Razorpay keys made the order (missing on old orders)
   paymentId: { type: String },
   createdAt: { type: Date, default: Date.now },
   paidAt: { type: Date },
