@@ -118,7 +118,7 @@ function Footer() {
       </div>
       <div className="footer-bottom">
         <span>© {new Date().getFullYear()} Zed Plus KENNEL. All rights reserved.</span>
-        <span><Link to="/privacy">Privacy Policy</Link> · <Link to="/terms">Terms</Link> · <Link to="/admin/login" rel="nofollow">Admin Login</Link></span>
+        <span><Link to="/privacy">Privacy Policy</Link> · <Link to="/terms">Terms of Service</Link> · <Link to="/admin/login" rel="nofollow">Admin Login</Link></span>
       </div>
     </div></footer>
   );
