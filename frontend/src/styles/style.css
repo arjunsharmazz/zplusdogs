@@ -529,8 +529,13 @@ p { margin: 0 0 1em; }
 }
 
 /* Google sign-in */
-.gsi-wrap { display: flex; justify-content: center; min-height: 44px; margin: 4px 0 6px; }
-.auth-or { display: flex; align-items: center; gap: 12px; margin: 14px 0 16px; color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: 1px; }
+.gsi-wrap { position: relative; height: 52px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--surface); opacity: .6; transition: background .2s, border-color .2s, box-shadow .2s, opacity .2s; }
+.gsi-wrap.ready { opacity: 1; }
+.gsi-wrap.ready:hover { background: var(--bg-alt); border-color: var(--muted); }
+.gsi-wrap:focus-within { border-color: var(--red); box-shadow: 0 0 0 4px color-mix(in srgb, var(--red) 15%, transparent); }
+.gsi-face { height: 100%; display: flex; align-items: center; justify-content: center; gap: 12px; font-weight: 600; font-size: .98rem; color: var(--text); }
+.gsi-hit { position: absolute; left: 0; top: 0; height: 40px; opacity: 0; transform-origin: 0 0; cursor: pointer; }
+.auth-or { display: flex; align-items: center; gap: 12px; margin: 20px 0 18px; color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: 1px; }
 .auth-or::before, .auth-or::after { content: ''; flex: 1; height: 1px; background: var(--border); }
 .lesson-free-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: .8rem; font-weight: 600; cursor: pointer; }
 
